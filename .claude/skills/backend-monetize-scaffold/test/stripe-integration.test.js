@@ -1,21 +1,35 @@
+let mockCreate = jest.fn();
+let mockRetrieve = jest.fn();
+let mockSubscriptionsUpdate = jest.fn();
+let mockSubscriptionsRetrieve = jest.fn();
+
+jest.mock('stripe', () => {
+  return function() {
+    return {
+      checkout: {
+        sessions: {
+          create: mockCreate,
+          retrieve: mockRetrieve,
+        }
+      },
+      subscriptions: {
+        update: mockSubscriptionsUpdate,
+        retrieve: mockSubscriptionsRetrieve,
+      }
+    };
+  };
+});
+
 import { createCheckoutSession, handleSubscriptionCreation, cancelSubscription, getSubscriptionStatus } from '../scripts/stripe-integration.mjs';
 
 describe('Stripe Integration', () => {
   beforeEach(() => {
-    jest.resetModules();
+    jest.clearAllMocks();
   });
 
   describe('createCheckoutSession', () => {
     it('should create a checkout session', async () => {
-      const mockStripe = {
-        checkout: {
-          sessions: {
-            create: jest.fn().mockResolvedValue({ id: 'test-session-id' })
-          }
-        }
-      };
-      
-      jest.mock('stripe', () => () => mockStripe);
+      mockCreate.mockResolvedValue({ id: 'test-session-id' });
       
       const session = await createCheckoutSession('price_123', 'user-456');
       expect(session.id).toBe('test-session-id');
@@ -24,15 +38,7 @@ describe('Stripe Integration', () => {
 
   describe('handleSubscriptionCreation', () => {
     it('should retrieve a session', async () => {
-      const mockStripe = {
-        checkout: {
-          sessions: {
-            retrieve: jest.fn().mockResolvedValue({ customer: 'cus_123', subscription: 'sub_456' })
-          }
-        }
-      };
-      
-      jest.mock('stripe', () => () => mockStripe);
+      mockRetrieve.mockResolvedValue({ customer: 'cus_123', subscription: 'sub_456', payment_status: 'paid' });
       
       const result = await handleSubscriptionCreation('test-session-id');
       expect(result).toEqual({
